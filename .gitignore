@@ -1,0 +1,18 @@
+# Build and compiler outputs
+out/
+target/
+*.class
+sources.txt
+test_sources.txt
+
+# Database files (auto-generated at runtime)
+*.db
+*.db-journal
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# IDE files
+*.iml
+.idea/

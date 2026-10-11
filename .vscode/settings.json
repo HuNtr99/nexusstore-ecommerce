@@ -1,0 +1,16 @@
+{
+  "java.project.sourcePaths": ["src/main/java"],
+  "java.project.outputPath": "out",
+  "java.project.referencedLibraries": [],
+  "java.compile.nullAnalysis.mode": "disabled",
+  "editor.formatOnSave": true,
+  "editor.tabSize": 4,
+  "files.exclude": {
+    "out/": true,
+    "**/.classpath": true,
+    "**/.project": true,
+    "**/.settings": true,
+    "**/.factorypath": true
+  },
+  "java.debug.settings.console": "integratedTerminal"
+}

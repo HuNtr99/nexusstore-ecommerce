@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SD Store — Premium Tech</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!-- jsPDF for PDF export (UC10) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg-primary:#000;--bg-secondary:#0a0a0a;--bg-tertiary:#111;--bg-card:#141414;--bg-card-hover:#1c1c1e;
+  --border:rgba(255,255,255,0.08);--border-light:rgba(255,255,255,0.13);
+  --text-primary:#f5f5f7;--text-secondary:#a1a1a6;--text-muted:#6e6e73;
+  --accent:#0071e3;--accent-hover:#0077ed;--accent-light:rgba(0,113,227,0.15);
+  --success:#34c759;--warning:#ff9f0a;--danger:#ff453a;
+  --radius-sm:8px;--radius-md:12px;--radius-lg:18px;--radius-xl:24px;
+  --shadow-card:0 2px 20px rgba(0,0,0,0.4);
+  --font:\'DM Sans\',-apple-system,sans-serif;--mono:\'Space Mono\',monospace;
+  --nav-h:52px;--t:0.3s cubic-bezier(0.4,0,0.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg-primary);color:var(--text-primary);font-size:15px;line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg-primary)}::-webkit-scrollbar-thumb{background:#333;border-radius:3px}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:1000;height:var(--nav-h);background:rgba(0,0,0,0.88);backdrop-filter:blur(20px) saturate(180%);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:0}
+.nav-logo{font-size:18px;font-weight:600;letter-spacing:-0.5px;color:var(--text-primary);cursor:pointer;margin-right:auto;display:flex;align-items:center;gap:8px}
+.nav-logo span{width:24px;height:24px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px}
+.nav-links{display:flex;align-items:center;gap:2px;list-style:none;margin-right:16px}
+.nav-links a{padding:6px 14px;border-radius:20px;color:var(--text-secondary);text-decoration:none;font-size:13.5px;font-weight:400;transition:var(--t);cursor:pointer}
+.nav-links a:hover,.nav-links a.active{color:var(--text-primary);background:rgba(255,255,255,0.06)}
+.nav-actions{display:flex;align-items:center;gap:8px}
+.nav-btn{padding:6px 16px;border-radius:20px;border:1px solid var(--border-light);background:transparent;color:var(--text-primary);font-size:13px;cursor:pointer;font-family:var(--font);transition:var(--t)}
+.nav-btn:hover{background:rgba(255,255,255,0.06)}
+.nav-btn.primary{background:var(--accent);border-color:var(--accent)}
+.nav-btn.primary:hover{background:var(--accent-hover)}
+.cart-badge{position:relative;padding:6px 16px;border-radius:20px;border:1px solid var(--border-light);background:transparent;color:var(--text-primary);font-size:13px;cursor:pointer;font-family:var(--font);transition:var(--t);display:flex;align-items:center;gap:6px}
+.cart-badge:hover{background:rgba(255,255,255,0.06)}
+#cart-count{background:var(--accent);color:white;border-radius:50%;width:18px;height:18px;font-size:10px;font-weight:600;display:none;align-items:center;justify-content:center}
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:20px;background:rgba(255,255,255,0.05);border:1px solid var(--border);cursor:pointer;transition:var(--t)}
+.user-chip:hover{background:rgba(255,255,255,0.08)}
+.user-avatar{width:26px;height:26px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+.user-name{font-size:12.5px;font-weight:500}
+
+/* PAGES */
+.page{display:none;min-height:100vh;padding-top:var(--nav-h)}
+.page.active{display:block}
+
+/* HERO */
+#hero-section{position:relative;overflow:hidden;min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:80px 24px 60px}
+.hero-bg{position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(0,113,227,0.12) 0%,transparent 70%),radial-gradient(ellipse 60% 40% at 80% 100%,rgba(0,113,227,0.06) 0%,transparent 60%)}
+.hero-grid{position:absolute;inset:0;z-index:0;opacity:0.03;background-image:linear-gradient(rgba(255,255,255,0.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.5) 1px,transparent 1px);background-size:60px 60px}
+.hero-label{font-size:11px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:var(--accent);margin-bottom:20px;font-family:var(--mono);position:relative;z-index:1;animation:fadeUp .8s ease forwards}
+.hero-title{font-size:clamp(42px,7vw,80px);font-weight:600;letter-spacing:-2px;line-height:1.05;color:var(--text-primary);position:relative;z-index:1;animation:fadeUp .8s .1s ease forwards;opacity:0;max-width:900px}
+.hero-title span{color:var(--accent)}
+.hero-sub{font-size:18px;font-weight:300;color:var(--text-secondary);max-width:520px;margin:20px auto 40px;position:relative;z-index:1;animation:fadeUp .8s .2s ease forwards;opacity:0;line-height:1.55}
+.hero-actions{display:flex;gap:12px;justify-content:center;position:relative;z-index:1;animation:fadeUp .8s .3s ease forwards;opacity:0}
+
+/* BUTTONS */
+.btn{padding:12px 28px;border-radius:980px;font-size:15px;font-weight:500;cursor:pointer;font-family:var(--font);transition:var(--t);border:none;outline:none;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn-primary{background:var(--accent);color:white}
+.btn-primary:hover{background:var(--accent-hover);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-secondary{background:rgba(255,255,255,0.08);color:var(--text-primary);border:1px solid var(--border-light)}
+.btn-secondary:hover{background:rgba(255,255,255,0.12);transform:translateY(-1px)}
+.btn-danger{background:var(--danger);color:white}
+.btn-danger:hover{opacity:.85}
+.btn-success{background:var(--success);color:white}
+.btn-success:hover{opacity:.85}
+
+/* SECTION */
+.section{padding:80px 24px;max-width:1200px;margin:0 auto}
+.section-header{margin-bottom:48px}
+.section-label{font-size:11px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:var(--accent);font-family:var(--mono);margin-bottom:10px}
+.section-title{font-size:clamp(26px,4vw,42px);font-weight:600;letter-spacing:-1px;color:var(--text-primary)}
+
+/* PRODUCT GRID */
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.product-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;transition:var(--t);cursor:pointer;animation:fadeIn .4s ease}
+.product-card:hover{background:var(--bg-card-hover);border-color:var(--border-light);transform:translateY(-2px);box-shadow:var(--shadow-card)}
+.product-img{aspect-ratio:4/3;background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);display:flex;align-items:center;justify-content:center;font-size:52px;color:var(--text-muted);position:relative;overflow:hidden}
+.product-img img{width:75%;height:75%;object-fit:contain}
+.product-badge{position:absolute;top:12px;right:12px;z-index:2;background:var(--accent);color:white;font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:4px;font-family:var(--mono)}
+.product-info{padding:18px 20px 20px}
+.product-category{font-size:11px;color:var(--accent);font-weight:500;letter-spacing:1.5px;text-transform:uppercase;font-family:var(--mono);margin-bottom:6px}
+.product-name{font-size:16px;font-weight:500;color:var(--text-primary);margin-bottom:6px;line-height:1.3}
+.product-desc{font-size:12.5px;color:var(--text-muted);line-height:1.5;margin-bottom:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.product-footer{display:flex;align-items:center;justify-content:space-between}
+.product-price{font-size:18px;font-weight:600;color:var(--text-primary)}
+.add-to-cart-btn{width:34px;height:34px;border-radius:50%;background:var(--accent);border:none;color:white;font-size:18px;font-weight:300;cursor:pointer;transition:var(--t);display:flex;align-items:center;justify-content:center}
+.add-to-cart-btn:hover{background:var(--accent-hover);transform:scale(1.1)}
+
+/* SEARCH */
+.search-bar{display:flex;align-items:center;gap:12px;margin-bottom:36px;flex-wrap:wrap}
+.search-input{flex:1;max-width:400px;background:var(--bg-card);border:1px solid var(--border);border-radius:980px;padding:10px 18px;color:var(--text-primary);font-size:14px;font-family:var(--font);outline:none;transition:var(--t)}
+.search-input::placeholder{color:var(--text-muted)}
+.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.filter-chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:6px 16px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--text-secondary);font-size:12.5px;cursor:pointer;font-family:var(--font);transition:var(--t)}
+.chip:hover,.chip.active{background:var(--accent-light);border-color:var(--accent);color:var(--accent)}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0.82);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s ease;padding:24px}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius-xl);width:100%;max-width:520px;max-height:88vh;overflow-y:auto;padding:36px;transform:scale(.95) translateY(10px);transition:transform .3s ease;position:relative}
+.modal-overlay.open .modal{transform:scale(1) translateY(0)}
+.modal-lg{max-width:680px}
+.modal-title{font-size:22px;font-weight:600;letter-spacing:-.5px;margin-bottom:6px}
+.modal-subtitle{color:var(--text-muted);font-size:13.5px;margin-bottom:28px}
+.modal-close{position:absolute;top:20px;right:20px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.06);border:none;color:var(--text-secondary);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:var(--t)}
+.modal-close:hover{background:rgba(255,255,255,0.1);color:var(--text-primary)}
+
+/* FORM */
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:6px;letter-spacing:.5px}
+.form-input,.form-select,.form-textarea{width:100%;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;color:var(--text-primary);font-size:14px;font-family:var(--font);outline:none;transition:var(--t)}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.form-select option{background:var(--bg-card)}
+.form-textarea{resize:vertical;min-height:72px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+
+/* IMAGE UPLOAD */
+.img-upload-area{border:2px dashed var(--border-light);border-radius:var(--radius-md);padding:20px;text-align:center;cursor:pointer;transition:var(--t);position:relative}
+.img-upload-area:hover{border-color:var(--accent);background:var(--accent-light)}
+.img-upload-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.img-upload-icon{font-size:28px;margin-bottom:6px}
+.img-upload-label{font-size:12.5px;color:var(--text-muted)}
+
+/* CART */
+.cart-container{display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
+.cart-items-list{display:flex;flex-direction:column;gap:12px}
+.cart-item-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px 20px;display:flex;align-items:center;gap:16px}
+.cart-item-icon{width:60px;height:60px;border-radius:var(--radius-sm);background:linear-gradient(135deg,#1a1a2e,#0f3460);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+.cart-item-info{flex:1}
+.cart-item-name{font-size:15px;font-weight:500;margin-bottom:2px}
+.cart-item-price{color:var(--text-muted);font-size:13px}
+.qty-control{display:flex;align-items:center;gap:8px}
+.qty-btn{width:26px;height:26px;border-radius:50%;background:var(--bg-secondary);border:1px solid var(--border);color:var(--text-primary);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:var(--t)}
+.qty-btn:hover{background:var(--bg-tertiary)}
+.qty-value{font-size:14px;font-weight:500;min-width:20px;text-align:center}
+.cart-item-subtotal{font-size:16px;font-weight:600;min-width:80px;text-align:right}
+.remove-btn{width:28px;height:28px;border-radius:50%;background:transparent;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;transition:var(--t);display:flex;align-items:center;justify-content:center}
+.remove-btn:hover{color:var(--danger);background:rgba(255,69,58,0.1)}
+.order-summary-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;position:sticky;top:calc(var(--nav-h) + 24px)}
+.summary-title{font-size:16px;font-weight:600;margin-bottom:20px}
+.summary-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px;color:var(--text-secondary)}
+.summary-row:last-of-type{border-bottom:none}
+.summary-row.total{color:var(--text-primary);font-weight:600;font-size:16px}
+
+/* DASHBOARD STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:40px}
+.stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:22px;transition:var(--t)}
+.stat-card:hover{border-color:var(--border-light)}
+.stat-label{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-family:var(--mono);margin-bottom:8px}
+.stat-value{font-size:28px;font-weight:600;color:var(--text-primary)}
+.stat-sub{font-size:12px;color:var(--accent);margin-top:4px}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden}
+.data-table th{padding:12px 16px;text-align:left;font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;background:var(--bg-secondary);border-bottom:1px solid var(--border);font-family:var(--mono)}
+.data-table td{padding:12px 16px;font-size:13.5px;color:var(--text-primary);border-bottom:1px solid var(--border)}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:var(--bg-card-hover)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;font-family:var(--mono)}
+.badge-pending  {background:rgba(255,159,10,.15);color:var(--warning)}
+.badge-confirmed{background:rgba(0,113,227,.15);color:var(--accent)}
+.badge-shipped  {background:rgba(52,199,89,.15);color:var(--success)}
+.badge-delivered{background:rgba(52,199,89,.2);color:var(--success)}
+.badge-cancelled{background:rgba(255,69,58,.15);color:var(--danger)}
+.badge-customer {background:rgba(0,113,227,.1);color:var(--accent)}
+.badge-vendor   {background:rgba(255,159,10,.1);color:var(--warning)}
+.badge-admin    {background:rgba(255,69,58,.1);color:var(--danger)}
+
+/* ALERTS */
+.alert{padding:12px 16px;border-radius:var(--radius-sm);font-size:13.5px;margin-bottom:16px;display:flex;align-items:center;gap:10px;animation:fadeIn .3s ease}
+.alert-success{background:rgba(52,199,89,.12);border:1px solid rgba(52,199,89,.25);color:var(--success)}
+.alert-error  {background:rgba(255,69,58,.12);border:1px solid rgba(255,69,58,.25);color:var(--danger)}
+.alert-info   {background:rgba(0,113,227,.12);border:1px solid rgba(0,113,227,.25);color:var(--accent)}
+
+/* PAYMENT OPTIONS */
+.payment-options{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px}
+.payment-option{padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);text-align:center;cursor:pointer;transition:var(--t);font-size:12px;color:var(--text-secondary)}
+.payment-option:hover,.payment-option.selected{border-color:var(--accent);background:var(--accent-light);color:var(--accent)}
+.pay-icon{font-size:20px;margin-bottom:4px}
+
+/* SPINNER */
+.spinner{width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text-muted)}
+.empty-icon{font-size:48px;margin-bottom:16px}
+.empty-state h3{font-size:18px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
+.empty-state p{font-size:14px}
+
+/* DIVIDER */
+.divider{border:none;border-top:1px solid var(--border);margin:24px 0}
+
+/* CHATBOT */
+#chatbot-btn{position:fixed;bottom:28px;right:28px;z-index:999;width:52px;height:52px;border-radius:50%;background:var(--accent);border:none;color:white;font-size:22px;cursor:pointer;box-shadow:0 4px 20px rgba(0,113,227,.4);transition:var(--t);display:flex;align-items:center;justify-content:center}
+#chatbot-btn:hover{transform:scale(1.08);box-shadow:0 6px 28px rgba(0,113,227,.5)}
+#chatbot-window{position:fixed;bottom:92px;right:28px;z-index:999;width:360px;height:500px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:var(--radius-xl);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden;transform:scale(.92) translateY(10px);opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.34,1.56,.64,1)}
+#chatbot-window.open{transform:scale(1) translateY(0);opacity:1;pointer-events:all}
+.chatbot-header{padding:16px 20px;background:var(--bg-secondary);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.chatbot-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#5ac8fa);display:flex;align-items:center;justify-content:center;font-size:16px}
+.chatbot-name{font-size:14px;font-weight:600}
+.chatbot-status{font-size:11px;color:var(--success)}
+.chatbot-close{margin-left:auto;background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:18px;padding:4px;transition:var(--t)}
+.chatbot-close:hover{color:var(--text-primary)}
+.chatbot-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.chat-msg{max-width:85%;animation:fadeIn .3s ease}
+.chat-msg.user{align-self:flex-end}
+.chat-msg.bot{align-self:flex-start}
+.chat-bubble{padding:10px 14px;border-radius:16px;font-size:13.5px;line-height:1.5}
+.chat-msg.user .chat-bubble{background:var(--accent);color:white;border-bottom-right-radius:4px}
+.chat-msg.bot  .chat-bubble{background:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-bottom-left-radius:4px}
+.chat-time{font-size:10px;color:var(--text-muted);margin-top:4px;padding:0 4px}
+.chat-msg.user .chat-time{text-align:right}
+.typing-indicator{display:flex;gap:4px;padding:12px 14px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:16px;border-bottom-left-radius:4px;width:fit-content;align-self:flex-start}
+.typing-dot{width:6px;height:6px;border-radius:50%;background:var(--text-muted);animation:typingBounce 1.4s infinite ease-in-out}
+.typing-dot:nth-child(1){animation-delay:0s}.typing-dot:nth-child(2){animation-delay:.2s}.typing-dot:nth-child(3){animation-delay:.4s}
+.chatbot-input-area{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:flex-end}
+#chat-input{flex:1;background:var(--bg-secondary);border:1px solid var(--border);border-radius:20px;padding:8px 14px;color:var(--text-primary);font-size:13.5px;font-family:var(--font);outline:none;resize:none;max-height:80px;transition:var(--t)}
+#chat-input:focus{border-color:var(--accent)}
+#chat-send{width:36px;height:36px;border-radius:50%;background:var(--accent);border:none;color:white;font-size:14px;cursor:pointer;transition:var(--t);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+#chat-send:hover{background:var(--accent-hover);transform:scale(1.05)}
+
+/* TOAST */
+#toast-container{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);z-index:3000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{padding:12px 20px;border-radius:980px;font-size:13.5px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,.4);animation:toastIn .3s ease forwards;pointer-events:all}
+.toast-success{background:var(--success);color:white}
+.toast-error  {background:var(--danger);color:white}
+.toast-info   {background:var(--accent);color:white}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes typingBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .cart-container{grid-template-columns:1fr}
+  .hero-title{font-size:36px}
+  .form-row,.form-row-3{grid-template-columns:1fr}
+  #chatbot-window{width:calc(100vw - 32px);right:16px}
+}
+
+footer{border-top:1px solid var(--border);padding:40px 24px;text-align:center;color:var(--text-muted);font-size:12.5px}
+footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+
+<!-- NAVIGATION -->
+<nav>
+  <div class="nav-logo" onclick="showPage('home')"><span>⬡</span>SD Store</div>
+  <ul class="nav-links">
+    <li><a onclick="showPage('home')"    id="nav-home">Home</a></li>
+    <li><a onclick="showPage('shop')"    id="nav-shop">Shop</a></li>
+    <li><a onclick="showPage('orders')"  id="nav-orders"    style="display:none">Orders</a></li>
+    <li><a onclick="showPage('fulfill-orders')" id="nav-fulfill" style="display:none">Fulfill Orders</a></li>
+    <li><a onclick="showPage('dashboard')" id="nav-dashboard" style="display:none">Dashboard</a></li>
+  </ul>
+  <div class="nav-actions" id="nav-auth">
+    <button class="nav-btn" onclick="openModal('login-modal')">Sign In</button>
+    <button class="nav-btn primary" onclick="openModal('register-modal')">Get Started</button>
+  </div>
+  <div class="nav-actions" id="nav-user" style="display:none">
+    <button class="cart-badge" onclick="showPage('cart')">
+      🛒 Cart <span id="cart-count">0</span>
+    </button>
+    <div class="user-chip" onclick="showPage('dashboard')">
+      <div class="user-avatar" id="user-avatar-nav">U</div>
+      <span class="user-name" id="user-name-nav">User</span>
+    </div>
+    <button class="nav-btn" onclick="logout()">Sign Out</button>
+  </div>
+</nav>
+
+<!-- PAGE: HOME -->
+<div id="page-home" class="page active">
+  <div id="hero-section">
+    <div class="hero-bg"></div><div class="hero-grid"></div>
+    <div class="hero-label">// New Collection 2024</div>
+    <h1 class="hero-title">The future of tech<br><span>lives here.</span></h1>
+    <p class="hero-sub">Discover premium electronics, curated by experts. Designed for those who demand more.</p>
+    <div class="hero-actions">
+      <button class="btn btn-primary" onclick="showPage('shop')">Shop Now →</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('featured-section').scrollIntoView({behavior:'smooth'})">View Featured</button>
+    </div>
+  </div>
+  <div id="featured-section" class="section">
+    <div class="section-header">
+      <div class="section-label">// Featured Products</div>
+      <h2 class="section-title">Top Picks</h2>
+    </div>
+    <div class="product-grid" id="featured-grid">
+      <div class="empty-state"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: SHOP -->
+<div id="page-shop" class="page">
+  <div class="section">
+    <div class="section-header">
+      <div class="section-label">// Product Catalog — Use Case 2</div>
+      <h2 class="section-title">All Products</h2>
+    </div>
+    <div class="search-bar">
+      <input type="text" class="search-input" id="search-input" placeholder="Search products..." oninput="searchProducts(this.value)">
+      <div class="filter-chips">
+        <button class="chip active" onclick="filterCategory('all',this)">All</button>
+        <button class="chip" onclick="filterCategory('Electronics',this)">Electronics</button>
+        <button class="chip" onclick="filterCategory('Clothing',this)">Clothing</button>
+        <button class="chip" onclick="filterCategory('Digital',this)">Digital</button>
+      </div>
+    </div>
+    <div class="product-grid" id="shop-grid">
+      <div class="empty-state"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: CART -->
+<div id="page-cart" class="page">
+  <div class="section">
+    <div class="section-header">
+      <div class="section-label">// Use Case 5 — Manage Shopping Cart</div>
+      <h2 class="section-title">My Cart</h2>
+    </div>
+    <div id="cart-container">
+      <div class="empty-state"><div class="empty-icon">🛒</div><h3>Your cart is empty</h3><p>Add some products to get started</p><br><button class="btn btn-primary" onclick="showPage('shop')">Browse Products</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: ORDERS -->
+<div id="page-orders" class="page">
+  <div class="section">
+    <div class="section-header">
+      <div class="section-label">// Use Case 3 & 4 — View & Track Orders</div>
+      <h2 class="section-title">My Orders</h2>
+    </div>
+    <div id="orders-content"><div class="empty-state"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
+<!-- PAGE: FULFILL ORDERS (Vendor — UC9) -->
+<div id="page-fulfill-orders" class="page">
+  <div class="section">
+    <div style="margin-bottom:32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="section-label">// Use Case 9 — Fulfill Orders</div>
+        <h2 class="section-title">Order Fulfillment</h2>
+        <p style="color:var(--text-muted);margin-top:6px">Observer Pattern sends Email + SMS on every status change</p>
+      </div>
+      <button class="btn btn-secondary" onclick="loadFulfillOrders()">↺ Refresh</button>
+    </div>
+    <div id="fulfill-orders-content"><div class="empty-state"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
+<!-- PAGE: DASHBOARD -->
+<div id="page-dashboard" class="page">
+  <div class="section">
+    <div id="dashboard-content"><div class="empty-state"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODALS
+============================================================ -->
+
+<!-- LOGIN -->
+<div class="modal-overlay" id="login-modal" onclick="closeModalOutside(event,'login-modal')">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('login-modal')">✕</button>
+    <div class="modal-title">Welcome back</div>
+    <div class="modal-subtitle">Sign in to your SD Store account</div>
+    <div id="login-alert"></div>
+    <div class="form-group"><label class="form-label">Username</label>
+      <input type="text" class="form-input" id="login-username" placeholder="your_username"
+        onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="form-group"><label class="form-label">Password</label>
+      <input type="password" class="form-input" id="login-password" placeholder="••••••••"
+        onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="doLogin()">Sign In</button>
+    <hr class="divider">
+    <div style="background:var(--bg-secondary);border-radius:var(--radius-sm);padding:12px;font-size:12px;color:var(--text-muted)">
+      <div style="font-weight:600;color:var(--text-secondary);margin-bottom:6px">Demo Accounts:</div>
+      <div>👤 Customer: <code style="color:var(--accent)">john_doe / password123</code></div>
+      <div>🏪 Vendor: <code style="color:var(--warning)">tech_store / vendor123</code></div>
+      <div>👑 Admin: <code style="color:var(--danger)">admin / admin123</code></div>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTER -->
+<div class="modal-overlay" id="register-modal" onclick="closeModalOutside(event,'register-modal')">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('register-modal')">✕</button>
+    <div class="modal-title">Create account</div>
+    <div class="modal-subtitle">Join SD Store today as a customer</div>
+    <div id="register-alert"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Username</label>
+        <input type="text" class="form-input" id="reg-username" placeholder="username"></div>
+      <div class="form-group"><label class="form-label">Email</label>
+        <input type="email" class="form-input" id="reg-email" placeholder="email@example.com"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Password</label>
+      <input type="password" class="form-input" id="reg-password" placeholder="Min. 6 characters"></div>
+    <div class="form-group"><label class="form-label">Delivery Address</label>
+      <input type="text" class="form-input" id="reg-address" placeholder="123 Main St, City"></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="doRegister()">Create Account</button>
+  </div>
+</div>
+
+<!-- CHECKOUT — UC6: Place Order & Pay -->
+<div class="modal-overlay" id="checkout-modal" onclick="closeModalOutside(event,'checkout-modal')">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('checkout-modal')">✕</button>
+    <div class="modal-title">Checkout</div>
+    <div class="modal-subtitle">Use Case 6 — Place Order & Pay</div>
+    <div id="checkout-alert"></div>
+    <!-- Order summary -->
+    <div style="background:var(--bg-secondary);border-radius:var(--radius-sm);padding:16px;margin-bottom:20px">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;font-family:var(--mono)">Order Summary</div>
+      <div id="checkout-summary"></div>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+        <span style="font-size:14px;color:var(--text-secondary)">Total</span>
+        <span style="font-size:18px;font-weight:600">$<span id="checkout-total">0.00</span></span>
+      </div>
+    </div>
+    <!-- Payment Strategy Pattern -->
+    <div class="form-group">
+      <label class="form-label">Payment Method — Strategy Pattern (select one)</label>
+      <div class="payment-options">
+        <div class="payment-option selected" id="pay-creditcard" onclick="selectPayment('creditcard')">
+          <div class="pay-icon">💳</div>Credit Card
+        </div>
+        <div class="payment-option" id="pay-paypal" onclick="selectPayment('paypal')">
+          <div class="pay-icon">🅿️</div>PayPal
+        </div>
+        <div class="payment-option" id="pay-banktransfer" onclick="selectPayment('banktransfer')">
+          <div class="pay-icon">🏦</div>Bank Transfer
+        </div>
+      </div>
+    </div>
+    <!-- Credit Card fields -->
+    <div id="fields-creditcard">
+      <div class="form-group"><label class="form-label">Card Number *</label>
+        <input type="text" class="form-input" id="card-number" placeholder="1234 5678 9012 3456" maxlength="19"
+          oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/(.{4})/g,'$1 ').trim()"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Expiry (MM/YY) *</label>
+          <input type="text" class="form-input" id="card-expiry" placeholder="12/26" maxlength="5"
+            oninput="this.value=this.value.replace(/[^0-9/]/g,'')"></div>
+        <div class="form-group"><label class="form-label">CVV *</label>
+          <input type="text" class="form-input" id="card-cvv" placeholder="123" maxlength="3"
+            oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
+      </div>
+    </div>
+    <!-- PayPal fields -->
+    <div id="fields-paypal" style="display:none">
+      <div class="form-group"><label class="form-label">PayPal Email Address *</label>
+        <input type="email" class="form-input" id="paypal-email" placeholder="paypal@example.com"></div>
+    </div>
+    <!-- Bank Transfer fields -->
+    <div id="fields-banktransfer" style="display:none">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Account Number *</label>
+          <input type="text" class="form-input" id="bank-account" placeholder="ACC123456"></div>
+        <div class="form-group"><label class="form-label">Bank Name *</label>
+          <input type="text" class="form-input" id="bank-name" placeholder="Chase Bank"></div>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:12px" id="pay-btn" onclick="doCheckout()">
+      Place Order & Pay
+    </button>
+  </div>
+</div>
+
+<!-- PRODUCT QUICK VIEW -->
+<div class="modal-overlay" id="product-modal" onclick="closeModalOutside(event,'product-modal')">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="closeModal('product-modal')">✕</button>
+    <div id="product-modal-content"></div>
+  </div>
+</div>
+
+<!-- ADD PRODUCT — Vendor (UC7 + Factory Pattern) FIX #3 #5 -->
+<div class="modal-overlay" id="add-product-modal" onclick="closeModalOutside(event,'add-product-modal')">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('add-product-modal')">✕</button>
+    <div class="modal-title">Add New Product</div>
+    <div class="modal-subtitle">Use Case 7 — Factory Pattern creates the correct product type</div>
+    <div id="add-product-alert"></div>
+    <div class="form-group"><label class="form-label">Product Name *</label>
+      <input type="text" class="form-input" id="new-product-name" placeholder="e.g. MacBook Pro 14&quot;"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Category *</label>
+        <select class="form-select" id="new-product-category">
+          <option value="electronics">Electronics</option>
+          <option value="clothing">Clothing</option>
+          <option value="digital">Digital</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Price ($) *</label>
+        <input type="number" class="form-input" id="new-product-price" placeholder="999.99" step="0.01" min="0.01"></div>
+    </div>
+    <!-- FIX #5: Stock quantity on creation -->
+    <div class="form-group"><label class="form-label">Initial Stock Quantity *</label>
+      <input type="number" class="form-input" id="new-product-stock" placeholder="50" min="0" value="50"></div>
+    <div class="form-group"><label class="form-label">Description</label>
+      <textarea class="form-textarea" id="new-product-desc" placeholder="Product description..."></textarea></div>
+    <!-- FIX #3: Image upload -->
+    <div class="form-group">
+      <label class="form-label">Product Image (optional, max 2MB)</label>
+      <div class="img-upload-area">
+        <input type="file" accept="image/*" onchange="handleImageUpload(this,'add-product-preview','add-product-img-label')">
+        <div class="img-upload-icon">🖼</div>
+        <div class="img-upload-label" id="add-product-img-label">Click to upload image (JPG, PNG, WebP)</div>
+      </div>
+      <div id="add-product-preview" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="doAddProduct()">
+      Add Product via Factory
+    </button>
+  </div>
+</div>
+
+<!-- EDIT PRODUCT — Vendor FIX #4 -->
+<div class="modal-overlay" id="edit-product-modal" onclick="closeModalOutside(event,'edit-product-modal')">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('edit-product-modal')">✕</button>
+    <div class="modal-title">Edit Product</div>
+    <div class="modal-subtitle">Use Case 7 — Manage Product Listings</div>
+    <div id="edit-prod-alert"></div>
+    <div class="form-group"><label class="form-label">Product Name *</label>
+      <input type="text" class="form-input" id="edit-prod-name"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Price ($) *</label>
+        <input type="number" class="form-input" id="edit-prod-price" step="0.01" min="0.01"></div>
+      <div class="form-group"><label class="form-label">Stock Quantity *</label>
+        <input type="number" class="form-input" id="edit-prod-stock" min="0"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Description</label>
+      <textarea class="form-textarea" id="edit-prod-desc"></textarea></div>
+    <div class="form-group">
+      <label class="form-label">Replace Image (optional)</label>
+      <div class="img-upload-area">
+        <input type="file" accept="image/*" onchange="handleImageUpload(this,'edit-prod-preview','edit-prod-img-label')">
+        <div class="img-upload-icon">🖼</div>
+        <div class="img-upload-label" id="edit-prod-img-label">Click to replace product image</div>
+      </div>
+      <div id="edit-prod-preview" style="margin-top:8px"></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="saveEditProduct()">Save Changes</button>
+  </div>
+</div>
+
+<!-- EDIT STOCK — FIX #4 Quick stock edit -->
+<div class="modal-overlay" id="edit-stock-modal" onclick="closeModalOutside(event,'edit-stock-modal')">
+  <div class="modal" style="max-width:380px">
+    <button class="modal-close" onclick="closeModal('edit-stock-modal')">✕</button>
+    <div class="modal-title">Update Stock</div>
+    <div class="modal-subtitle">Use Case 8 — Manage Inventory</div>
+    <div id="edit-stock-alert"></div>
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">
+      Product: <strong id="edit-stock-name" style="color:var(--text-primary)"></strong>
+    </p>
+    <div class="form-group"><label class="form-label">New Stock Quantity</label>
+      <input type="number" class="form-input" id="edit-stock-value" min="0" placeholder="0"
+        onkeydown="if(event.key==='Enter')saveStockEdit()"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveStockEdit()">Save Stock</button>
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('edit-stock-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHATBOT -->
+<button id="chatbot-btn" onclick="toggleChatbot()" title="AI Assistant">💬</button>
+<div id="chatbot-window">
+  <div class="chatbot-header">
+    <div class="chatbot-avatar">🤖</div>
+    <div><div class="chatbot-name">SD Assistant</div><div class="chatbot-status">● Online</div></div>
+    <button class="chatbot-close" onclick="toggleChatbot()">✕</button>
+  </div>
+  <div class="chatbot-messages" id="chat-messages">
+    <div class="chat-msg bot">
+      <div class="chat-bubble">Hi! 👋 I'm your SD Store assistant. Ask me about <strong>products, orders, cart, payment, or delivery</strong>!</div>
+      <div class="chat-time">Now</div>
+    </div>
+  </div>
+  <div class="chatbot-input-area">
+    <textarea id="chat-input" placeholder="Ask about products, orders, payment..." rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"
+      oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+    <button id="chat-send" onclick="sendChat()">➤</button>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<footer id="main-footer">
+  <p>© 2024 SD Store — Powered by Java Design Patterns: Strategy · Observer · Factory</p>
+  <p style="margin-top:6px;font-size:11px">CSE 6234 Software Design · Group_4_TT3L · Multimedia University</p>
+</footer>
+
+<script src="js/app.js"></script>
+</body>
+</html>

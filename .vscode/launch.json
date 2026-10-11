@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "▶ Run Nexus Store Server",
+      "request": "launch",
+      "mainClass": "com.ecommerce.controller.EcommerceServer",
+      "projectName": "ecommerce",
+      "args": [],
+      "vmArgs": "",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": {}
+    }
+  ]
+}
