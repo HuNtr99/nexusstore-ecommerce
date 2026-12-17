@@ -1,7 +1,7 @@
 {
   "java.project.sourcePaths": ["src/main/java"],
   "java.project.outputPath": "out",
-  "java.project.referencedLibraries": [],
+  "java.project.referencedLibraries": ["lib/**/*.jar"],
   "java.compile.nullAnalysis.mode": "disabled",
   "editor.formatOnSave": true,
   "editor.tabSize": 4,

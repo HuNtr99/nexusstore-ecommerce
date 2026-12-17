@@ -2,15 +2,16 @@ package com.ecommerce.controller;
 
 import com.ecommerce.model.*;
 import com.ecommerce.service.*;
-import com.ecommerce.repository.DataStore;
 import com.ecommerce.database.DatabaseInitializer;
 import com.sun.net.httpserver.*;
 import java.io.*;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * EcommerceServer - Main HTTP Server
@@ -31,17 +32,19 @@ import java.util.stream.Collectors;
  *   GET  /api/orders        -> get orders for user
  *   POST /api/orders/status -> update order status (vendor/admin)
  *   GET  /api/admin/users   -> admin: list all users
+ *   POST /api/admin/users/role -> admin: change a user's role
  *   GET  /api/admin/report  -> admin: generate report
+ *   GET  /api/vendor/products -> vendor: own products
+ *   POST /api/vendor/products/{add|update|stock|delete}
  */
 public class EcommerceServer {
 
     private static AuthService authService = new AuthService();
     private static ProductService productService = new ProductService();
     private static OrderService orderService = new OrderService();
-    private static DataStore dataStore = DataStore.getInstance();
 
-    // Simple session store: sessionToken -> username
-    private static Map<String, String> sessions = new HashMap<>();
+    // Simple session store: sessionToken -> logged-in user (a customer's cart lives here too)
+    private static Map<String, User> sessions = new HashMap<>();
 
     public static void main(String[] args) throws Exception {
         // Initialize database on startup
@@ -57,14 +60,14 @@ public class EcommerceServer {
         server.createContext("/", new StaticFileHandler());
 
         // API routes
-        server.createContext("/api/products", EcommerceServer::handleProducts);
-        server.createContext("/api/auth/login", EcommerceServer::handleLogin);
-        server.createContext("/api/auth/register", EcommerceServer::handleRegister);
-        server.createContext("/api/cart", EcommerceServer::handleCart);
-        server.createContext("/api/checkout", EcommerceServer::handleCheckout);
-        server.createContext("/api/orders", EcommerceServer::handleOrders);
-        server.createContext("/api/admin", EcommerceServer::handleAdmin);
-        server.createContext("/api/vendor", EcommerceServer::handleVendor);
+        server.createContext("/api/products", safe(EcommerceServer::handleProducts));
+        server.createContext("/api/auth/login", safe(EcommerceServer::handleLogin));
+        server.createContext("/api/auth/register", safe(EcommerceServer::handleRegister));
+        server.createContext("/api/cart", safe(EcommerceServer::handleCart));
+        server.createContext("/api/checkout", safe(EcommerceServer::handleCheckout));
+        server.createContext("/api/orders", safe(EcommerceServer::handleOrders));
+        server.createContext("/api/admin", safe(EcommerceServer::handleAdmin));
+        server.createContext("/api/vendor", safe(EcommerceServer::handleVendor));
 
         server.setExecutor(null);
         server.start();
@@ -77,6 +80,20 @@ public class EcommerceServer {
         System.out.println("  Vendor   : tech_store / vendor123");
         System.out.println("  Admin    : admin / admin123");
         System.out.println("==============================================");
+    }
+
+    // Always answer the client, also when a handler fails
+    static HttpHandler safe(HttpHandler handler) {
+        return exchange -> {
+            try {
+                handler.handle(exchange);
+            } catch (NumberFormatException e) {
+                sendResponse(exchange, 400, "{\"error\":\"Invalid number\"}");
+            } catch (RuntimeException e) {
+                System.err.println("[SERVER] " + e);
+                sendResponse(exchange, 500, "{\"error\":\"Server error\"}");
+            }
+        };
     }
 
     // ---- PRODUCT HANDLER ----
@@ -133,11 +150,11 @@ public class EcommerceServer {
         User user = authService.login(username, password);
         if (user != null) {
             String token = "TOKEN-" + UUID.randomUUID().toString();
-            sessions.put(token, username);
+            sessions.put(token, user);
             String json = "{\"success\":true,\"token\":\"" + token + "\","
-                    + "\"username\":\"" + user.getUsername() + "\","
+                    + "\"username\":\"" + escapeJson(user.getUsername()) + "\","
                     + "\"role\":\"" + user.getUserType() + "\","
-                    + "\"email\":\"" + user.getEmail() + "\"}";
+                    + "\"email\":\"" + escapeJson(user.getEmail()) + "\"}";
             sendResponse(exchange, 200, json);
         } else {
             sendResponse(exchange, 401, "{\"success\":false,\"message\":\"Invalid username or password.\"}");
@@ -154,6 +171,11 @@ public class EcommerceServer {
         String email    = body.getOrDefault("email", "");
         String password = body.getOrDefault("password", "");
         String address  = body.getOrDefault("address", "");
+
+        if (username.trim().isEmpty() || email.trim().isEmpty() || password.length() < 6) {
+            sendResponse(exchange, 400, "{\"success\":false,\"message\":\"Username, email and a password of 6 or more characters are required.\"}");
+            return;
+        }
 
         boolean success = authService.register(username, email, password, address);
         if (success) {
@@ -186,11 +208,14 @@ public class EcommerceServer {
                 String productId = body.getOrDefault("productId", "");
                 int qty = Integer.parseInt(body.getOrDefault("quantity", "1"));
                 Product product = productService.getProductById(productId);
-                if (product != null) {
-                    customer.addToCart(product, qty);
-                    sendResponse(exchange, 200, "{\"success\":true,\"message\":\"Added to cart.\"}");
-                } else {
+                if (product == null) {
                     sendResponse(exchange, 404, "{\"error\":\"Product not found\"}");
+                } else if (qty < 1) {
+                    sendResponse(exchange, 400, "{\"error\":\"Quantity must be 1 or more\"}");
+                } else if (!customer.addToCart(product, qty)) {
+                    sendResponse(exchange, 400, "{\"error\":\"Not enough stock\"}");
+                } else {
+                    sendResponse(exchange, 200, "{\"success\":true,\"message\":\"Added to cart.\"}");
                 }
             } else if (path.contains("/remove")) {
                 String productId = body.getOrDefault("productId", "");
@@ -199,6 +224,10 @@ public class EcommerceServer {
             } else if (path.contains("/update")) {
                 String productId = body.getOrDefault("productId", "");
                 int qty = Integer.parseInt(body.getOrDefault("quantity", "1"));
+                if (qty < 1) {
+                    sendResponse(exchange, 400, "{\"error\":\"Quantity must be 1 or more\"}");
+                    return;
+                }
                 customer.getCart().updateQuantity(productId, qty);
                 sendResponse(exchange, 200, "{\"success\":true}");
             } else if (path.contains("/clear")) {
@@ -207,7 +236,9 @@ public class EcommerceServer {
             } else {
                 sendResponse(exchange, 400, "{\"error\":\"Unknown cart action\"}");
             }
+            return;
         }
+        sendResponse(exchange, 405, "{}");
     }
 
     // ---- CHECKOUT HANDLER ----
@@ -241,38 +272,37 @@ public class EcommerceServer {
         addCorsHeaders(exchange);
         if ("OPTIONS".equals(exchange.getRequestMethod())) { sendResponse(exchange, 200, "{}"); return; }
 
-        String token = getToken(exchange);
-        String username = sessions.get(token);
-        if (username == null) { sendResponse(exchange, 401, "{\"error\":\"Not authenticated\"}"); return; }
+        User user = getUserFromSession(exchange);
+        if (user == null) { sendResponse(exchange, 401, "{\"error\":\"Not authenticated\"}"); return; }
 
-        User user = dataStore.findByUsername(username);
         String path = exchange.getRequestURI().getPath();
 
         if ("POST".equals(exchange.getRequestMethod()) && path.contains("/status")) {
             // Vendor or Admin updating order status
+            if ("customer".equals(user.getUserType())) {
+                sendResponse(exchange, 403, "{\"error\":\"Vendor or admin access required\"}");
+                return;
+            }
             Map<String, String> body = parseBody(exchange);
             String orderId = body.getOrDefault("orderId", "");
             String status  = body.getOrDefault("status", "");
             try {
                 OrderStatus newStatus = OrderStatus.valueOf(status.toUpperCase());
-                orderService.updateOrderStatus(orderId, newStatus);
-                sendResponse(exchange, 200, "{\"success\":true}");
-            } catch (Exception e) {
+                if (orderService.updateOrderStatus(orderId, newStatus)) {
+                    sendResponse(exchange, 200, "{\"success\":true}");
+                } else {
+                    sendResponse(exchange, 400, "{\"error\":\"Order not found or step not allowed\"}");
+                }
+            } catch (IllegalArgumentException e) {
                 sendResponse(exchange, 400, "{\"error\":\"Invalid status\"}");
             }
             return;
         }
 
         // GET orders
-        Collection<Order> allOrders = dataStore.getAllOrders();
-        List<Order> filtered = new ArrayList<>();
-
-        if ("customer".equals(user.getUserType())) {
-            Customer c = (Customer) user;
-            filtered = dataStore.getOrdersByCustomer(c.getCustomerId());
-        } else {
-            filtered = new ArrayList<>(allOrders);
-        }
+        List<Order> filtered = user instanceof Customer
+                ? orderService.getOrdersByCustomer(((Customer) user).getCustomerId())
+                : orderService.getAllOrders();
 
         StringBuilder json = new StringBuilder("[");
         for (int i = 0; i < filtered.size(); i++) {
@@ -295,27 +325,41 @@ public class EcommerceServer {
 
         String path = exchange.getRequestURI().getPath();
 
-        if (path.contains("/users")) {
-            Collection<User> users = dataStore.getAllUsers();
+        if ("POST".equals(exchange.getRequestMethod()) && path.contains("/users/role")) {
+            Map<String, String> body = parseBody(exchange);
+            String username = body.getOrDefault("username", "");
+            String error = authService.changeRole(user, username, body.getOrDefault("role", ""));
+            if (error == null) {
+                // The old session still has the old role, so end it
+                sessions.values().removeIf(u -> u.getUsername().equals(username));
+                sendResponse(exchange, 200, "{\"success\":true}");
+            } else {
+                sendResponse(exchange, 400, "{\"error\":\"" + error + "\"}");
+            }
+        } else if (path.contains("/users")) {
             StringBuilder json = new StringBuilder("[");
-            List<User> userList = new ArrayList<>(users);
+            List<User> userList = authService.getAllUsers();
             for (int i = 0; i < userList.size(); i++) {
                 User u = userList.get(i);
-                json.append("{\"username\":\"").append(u.getUsername())
-                    .append("\",\"email\":\"").append(u.getEmail())
+                json.append("{\"username\":\"").append(escapeJson(u.getUsername()))
+                    .append("\",\"email\":\"").append(escapeJson(u.getEmail()))
                     .append("\",\"role\":\"").append(u.getUserType()).append("\"}");
                 if (i < userList.size() - 1) json.append(",");
             }
             json.append("]");
             sendResponse(exchange, 200, json.toString());
         } else if (path.contains("/report")) {
-            Collection<Order> orders = dataStore.getAllOrders();
-            double revenue = orders.stream().mapToDouble(Order::getTotalAmount).sum();
+            List<Order> orders = orderService.getAllOrders();
+            double revenue = orders.stream()
+                    .filter(o -> o.getStatus() != OrderStatus.CANCELLED)
+                    .mapToDouble(Order::getTotalAmount).sum();
             String json = "{\"totalOrders\":" + orders.size()
-                    + ",\"totalRevenue\":" + String.format("%.2f", revenue)
-                    + ",\"totalProducts\":" + dataStore.getAllProducts().size()
-                    + ",\"totalUsers\":" + dataStore.getAllUsers().size() + "}";
+                    + ",\"totalRevenue\":" + String.format(Locale.ROOT, "%.2f", revenue)
+                    + ",\"totalProducts\":" + productService.getAllProducts().size()
+                    + ",\"totalUsers\":" + authService.getAllUsers().size() + "}";
             sendResponse(exchange, 200, json);
+        } else {
+            sendResponse(exchange, 404, "{\"error\":\"Not found\"}");
         }
     }
 
@@ -333,7 +377,7 @@ public class EcommerceServer {
         String path = exchange.getRequestURI().getPath();
 
         if ("GET".equals(exchange.getRequestMethod()) && path.contains("/products")) {
-            List<Product> vendorProducts = productService.getProductsByVendor(vendor.getUserId());
+            List<Product> vendorProducts = productService.getProductsByVendor(vendor.getVendorId());
             StringBuilder json = new StringBuilder("[");
             for (int i = 0; i < vendorProducts.size(); i++) {
                 json.append(productToJson(vendorProducts.get(i)));
@@ -341,36 +385,74 @@ public class EcommerceServer {
             }
             json.append("]");
             sendResponse(exchange, 200, json.toString());
-        } else if ("POST".equals(exchange.getRequestMethod()) && path.contains("/products/add")) {
-            Map<String, String> body = parseBody(exchange);
-            String name     = body.getOrDefault("name", "");
-            String category = body.getOrDefault("category", "electronics");
-            double price    = Double.parseDouble(body.getOrDefault("price", "0"));
-            Product product = productService.addProduct(category, name, price, vendor.getUserId());
-            vendor.addProduct(product);
-            sendResponse(exchange, 200, "{\"success\":true,\"productId\":\"" + product.getProductId() + "\"}");
-        } else if ("POST".equals(exchange.getRequestMethod()) && path.contains("/products/delete")) {
-            Map<String, String> body = parseBody(exchange);
-            String productId = body.getOrDefault("productId", "");
-            productService.deleteProduct(productId);
-            sendResponse(exchange, 200, "{\"success\":true}");
+        } else if ("POST".equals(exchange.getRequestMethod())) {
+            handleVendorChange(exchange, vendor, path, parseBody(exchange));
+        } else {
+            sendResponse(exchange, 404, "{\"error\":\"Not found\"}");
         }
+    }
+
+    static void handleVendorChange(HttpExchange exchange, Vendor vendor, String path,
+                                   Map<String, String> body) throws IOException {
+        String name = body.getOrDefault("name", "").trim();
+        String description = body.getOrDefault("description", "").trim();
+        double price = Double.parseDouble(body.getOrDefault("price", "0"));
+        int stock = Integer.parseInt(body.getOrDefault("stock", "0"));
+
+        boolean hasDetails = path.endsWith("/products/add") || path.endsWith("/products/update");
+        if (stock < 0 || (hasDetails && (name.isEmpty() || !(price > 0) || Double.isInfinite(price)))) {
+            sendResponse(exchange, 400, "{\"error\":\"Name, price above 0 and stock of 0 or more are required\"}");
+            return;
+        }
+
+        if (path.endsWith("/products/add")) {
+            String category = body.getOrDefault("category", "").toLowerCase();
+            if (!Arrays.asList("electronics", "clothing", "digital").contains(category)) {
+                sendResponse(exchange, 400, "{\"error\":\"Unknown category\"}");
+                return;
+            }
+            Product product = productService.addProduct(category, name, price, stock, description, vendor.getVendorId());
+            if (product == null) {
+                sendResponse(exchange, 500, "{\"error\":\"Could not save the product\"}");
+                return;
+            }
+            sendResponse(exchange, 200, "{\"success\":true,\"productId\":\"" + product.getProductId() + "\"}");
+            return;
+        }
+
+        // The other actions change a product, which must belong to this vendor
+        String productId = body.getOrDefault("productId", "");
+        Product product = productService.getProductById(productId);
+        if (product == null || !product.getVendorId().equals(vendor.getVendorId())) {
+            sendResponse(exchange, 404, "{\"error\":\"Product not found\"}");
+            return;
+        }
+
+        if (path.endsWith("/products/update")) {
+            productService.updateProduct(productId, name, price, stock, description);
+        } else if (path.endsWith("/products/stock")) {
+            productService.updateStock(productId, stock);
+        } else if (path.endsWith("/products/delete")) {
+            if (!productService.deleteProduct(productId)) {
+                sendResponse(exchange, 400, "{\"error\":\"This product has orders, so it cannot be deleted\"}");
+                return;
+            }
+        } else {
+            sendResponse(exchange, 404, "{\"error\":\"Not found\"}");
+            return;
+        }
+        sendResponse(exchange, 200, "{\"success\":true}");
     }
 
     // ---- HELPERS ----
 
     static Customer getCustomerFromSession(HttpExchange exchange) {
-        String token = getToken(exchange);
-        String username = sessions.get(token);
-        if (username == null) return null;
-        User user = dataStore.findByUsername(username);
+        User user = getUserFromSession(exchange);
         return (user instanceof Customer) ? (Customer) user : null;
     }
 
     static User getUserFromSession(HttpExchange exchange) {
-        String token = getToken(exchange);
-        String username = sessions.get(token);
-        return username != null ? dataStore.findByUsername(username) : null;
+        return sessions.get(getToken(exchange));
     }
 
     static String getToken(HttpExchange exchange) {
@@ -381,19 +463,46 @@ public class EcommerceServer {
         return "";
     }
 
+    // "key": "text" or "key": number / true / false / null
+    private static final Pattern JSON_FIELD = Pattern.compile(
+            "\"((?:[^\"\\\\]|\\\\.)*)\"\\s*:\\s*(?:\"((?:[^\"\\\\]|\\\\.)*)\"|([^,}\\s]+))");
+
+    /** Parses a flat JSON object into a map. */
     static Map<String, String> parseBody(HttpExchange exchange) throws IOException {
-        String body = new String(exchange.getRequestBody().readAllBytes());
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         Map<String, String> map = new HashMap<>();
-        if (body.isEmpty()) return map;
-        // Simple JSON parser for flat objects
-        body = body.trim().replaceAll("[{}\"]", "");
-        for (String pair : body.split(",")) {
-            String[] kv = pair.trim().split(":", 2);
-            if (kv.length == 2) {
-                map.put(kv[0].trim(), kv[1].trim());
-            }
+        Matcher m = JSON_FIELD.matcher(body);
+        while (m.find()) {
+            map.put(unescapeJson(m.group(1)), m.group(2) != null ? unescapeJson(m.group(2)) : m.group(3));
         }
         return map;
+    }
+
+    static String unescapeJson(String s) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 >= s.length()) {
+                out.append(c);
+                continue;
+            }
+            char next = s.charAt(++i);
+            switch (next) {
+                case 'n': out.append('\n'); break;
+                case 'r': out.append('\r'); break;
+                case 't': out.append('\t'); break;
+                case 'b': out.append('\b'); break;
+                case 'f': out.append('\f'); break;
+                case 'u':
+                    if (i + 5 <= s.length() && s.substring(i + 1, i + 5).matches("[0-9a-fA-F]{4}")) {
+                        out.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16));
+                        i += 4;
+                    }
+                    break;
+                default: out.append(next);
+            }
+        }
+        return out.toString();
     }
 
     static void sendResponse(HttpExchange exchange, int code, String body) throws IOException {
@@ -417,7 +526,8 @@ public class EcommerceServer {
 
     static String escapeJson(String s) {
         if (s == null) return "";
-        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+                .replace("\r", "\\r").replace("\t", "\\t");
     }
 
     // ---- JSON Serializers ----
@@ -455,9 +565,9 @@ public class EcommerceServer {
         return "{\"orderId\":\"" + o.getOrderId() + "\","
                 + "\"status\":\"" + o.getStatus() + "\","
                 + "\"totalAmount\":" + o.getTotalAmount() + ","
-                + "\"orderDate\":\"" + o.getOrderDate().toString() + "\","
+                + "\"orderDate\":\"" + o.getOrderDate().toInstant().toString() + "\","
                 + "\"shippingAddress\":\"" + escapeJson(o.getShippingAddress()) + "\","
-                + "\"customerEmail\":\"" + o.getCustomerEmail() + "\","
+                + "\"customerEmail\":\"" + escapeJson(o.getCustomerEmail()) + "\","
                 + "\"itemCount\":" + o.getItems().size() + "}";
     }
 
@@ -472,7 +582,9 @@ public class EcommerceServer {
             String webRoot = "web";
             File file = new File(webRoot + uriPath);
 
-            if (!file.exists()) {
+            // Serve files inside web/ only. Anything else (such as the database) is off limits.
+            String rootPath = new File(webRoot).getCanonicalPath() + File.separator;
+            if (!file.isFile() || !file.getCanonicalPath().startsWith(rootPath)) {
                 // Try serving index.html for SPA routing
                 file = new File(webRoot + "/index.html");
             }

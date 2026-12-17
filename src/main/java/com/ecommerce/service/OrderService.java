@@ -4,7 +4,11 @@ import com.ecommerce.model.*;
 import com.ecommerce.pattern.observer.*;
 import com.ecommerce.pattern.strategy.*;
 import com.ecommerce.repository.interfaces.OrderRepository;
+import com.ecommerce.repository.interfaces.ProductRepository;
 import com.ecommerce.repository.dao.OrderDAO;
+import com.ecommerce.repository.dao.ProductDAO;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * OrderService - Business Logic Layer
@@ -18,19 +22,21 @@ import com.ecommerce.repository.dao.OrderDAO;
 public class OrderService {
 
     private OrderRepository orderRepository;
+    private ProductRepository productRepository;
 
     /**
      * Constructor with dependency injection.
      */
-    public OrderService(OrderRepository orderRepository) {
+    public OrderService(OrderRepository orderRepository, ProductRepository productRepository) {
         this.orderRepository = orderRepository;
+        this.productRepository = productRepository;
     }
 
     /**
      * Default constructor - uses OrderDAO implementation.
      */
     public OrderService() {
-        this(new OrderDAO());
+        this(new OrderDAO(), new ProductDAO());
     }
 
     /**
@@ -52,6 +58,19 @@ public class OrderService {
             return new CheckoutResult(false, null, "Cart is empty.");
         }
 
+        // Stock may have changed since the items were added, so load it again
+        for (CartItem item : cart.getItems()) {
+            Product current = productRepository.findById(item.getProduct().getProductId());
+            if (current == null) {
+                return new CheckoutResult(false, null, item.getProduct().getName() + " is no longer available.");
+            }
+            item.getProduct().setStock(current.getStock());
+            if (current.getStock() < item.getQuantity()) {
+                return new CheckoutResult(false, null, "Only " + current.getStock() + " of "
+                        + current.getName() + " left in stock.");
+            }
+        }
+
         // Step 2: Calculate total and create Order
         double total = cart.calculateTotal();
         String orderId = "ORD-" + System.currentTimeMillis();
@@ -60,7 +79,7 @@ public class OrderService {
         // Step 3: Register Observers (Observer Pattern)
         order.attach(new EmailNotification());
         order.attach(new SMSNotification());
-        order.attach(new InventoryManager());
+        order.attach(new InventoryManager(productRepository));
 
         // Step 4: Save order to repository
         if (!orderRepository.save(order)) {
@@ -113,15 +132,41 @@ public class OrderService {
         }
     }
 
-    public void updateOrderStatus(String orderId, OrderStatus newStatus) {
+    public List<Order> getAllOrders() {
+        return new ArrayList<>(orderRepository.findAll());
+    }
+
+    public List<Order> getOrdersByCustomer(String customerId) {
+        return orderRepository.findByCustomer(customerId);
+    }
+
+    /**
+     * Moves an order to its next status and notifies the observers.
+     * Returns false if the order does not exist or the step is not allowed.
+     */
+    public boolean updateOrderStatus(String orderId, OrderStatus newStatus) {
         Order order = orderRepository.findById(orderId);
-        if (order != null) {
-            // Re-attach observers before updating status
-            order.attach(new EmailNotification());
-            order.attach(new SMSNotification());
-            order.attach(new InventoryManager());
-            order.updateStatus(newStatus);
-            orderRepository.updateStatus(orderId, newStatus.toString());
+        if (order == null || !canMove(order.getStatus(), newStatus)) {
+            return false;
+        }
+        // Re-attach observers before updating status
+        order.attach(new EmailNotification());
+        order.attach(new SMSNotification());
+        order.attach(new InventoryManager(productRepository));
+        order.updateStatus(newStatus);
+        return orderRepository.updateStatus(orderId, newStatus.toString());
+    }
+
+    private boolean canMove(OrderStatus from, OrderStatus to) {
+        switch (from) {
+            case PENDING:
+                return to == OrderStatus.CONFIRMED || to == OrderStatus.CANCELLED;
+            case CONFIRMED:
+                return to == OrderStatus.SHIPPED || to == OrderStatus.CANCELLED;
+            case SHIPPED:
+                return to == OrderStatus.DELIVERED;
+            default:
+                return false;
         }
     }
 

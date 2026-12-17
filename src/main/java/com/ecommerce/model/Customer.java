@@ -30,8 +30,8 @@ public class Customer extends User {
         return results;
     }
 
-    public void addToCart(Product product, int quantity) {
-        cart.addItem(product, quantity);
+    public boolean addToCart(Product product, int quantity) {
+        return cart.addItem(product, quantity);
     }
 
     public Order checkout() {

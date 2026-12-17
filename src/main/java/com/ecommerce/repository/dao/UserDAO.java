@@ -4,6 +4,8 @@ import com.ecommerce.database.DatabaseConnection;
 import com.ecommerce.model.*;
 import com.ecommerce.repository.interfaces.UserRepository;
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * UserDAO - JDBC Implementation of UserRepository
@@ -52,6 +54,63 @@ public class UserDAO implements UserRepository {
             System.err.println("[DAO] Error finding user by ID: " + e.getMessage());
         }
         return null;
+    }
+
+    @Override
+    public List<User> findAll() {
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT * FROM users ORDER BY username";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                users.add(hydrateUser(rs));
+            }
+        } catch (SQLException e) {
+            System.err.println("[DAO] Error finding all users: " + e.getMessage());
+        }
+        return users;
+    }
+
+    @Override
+    public boolean updateRole(String userId, String newRole) {
+        // Each role has its own table. The old row is kept, because orders
+        // and products may still refer to it.
+        String roleSql;
+        switch (newRole) {
+            case "customer":
+                roleSql = "INSERT OR IGNORE INTO customers (customerId, userId) VALUES ('CUST-' || ?1, ?1)";
+                break;
+            case "vendor":
+                roleSql = "INSERT OR IGNORE INTO vendors (vendorId, userId, storeName) "
+                        + "SELECT 'VEND-' || userId, userId, username FROM users WHERE userId = ?1";
+                break;
+            case "admin":
+                roleSql = "INSERT OR IGNORE INTO admins (adminId, userId, role) "
+                        + "VALUES ('ADMIN-' || ?1, ?1, 'Administrator')";
+                break;
+            default:
+                return false;
+        }
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement role = conn.prepareStatement(roleSql);
+                 PreparedStatement user = conn.prepareStatement("UPDATE users SET userType = ? WHERE userId = ?")) {
+                role.setString(1, userId);
+                role.executeUpdate();
+                user.setString(1, newRole);
+                user.setString(2, userId);
+                boolean changed = user.executeUpdate() > 0;
+                conn.commit();
+                return changed;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            System.err.println("[DAO] Error changing role: " + e.getMessage());
+        }
+        return false;
     }
 
     @Override

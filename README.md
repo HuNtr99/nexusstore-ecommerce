@@ -1,249 +1,95 @@
-# Nexus Store — E-Commerce System
-### CSE 6234 Software Design | Group_4_TT3L | MMU TERM 2610
+# NexusStore E-Commerce
 
----
+An online store with a Java backend, a SQLite database and a plain JavaScript frontend. It uses no web framework.
 
-## 👥 Group Members
+This was a four-person university project for Software Design at Multimedia University. My part was the payment system with the Strategy pattern.
 
-| Name | Student ID |
-|------|-----------|
-| MUHAMMAD FUAD BIN MOHTAR | 243UC245XA |
-| RAMADAN SULAIMAN ABDLRAZAQ | 243UC246B7 |
-| ABDULLAH MOHAMED AHMED | 242UC2441D |
-| MD BELAL HOSSAIN | 243UC24644 |
+![Product catalogue](docs/screenshot.png)
 
----
+## Features
 
-## 🏗️ Architecture Overview
+| Role | Can do |
+| :--- | :--- |
+| Customer | Register, search products, use a cart, pay and follow orders |
+| Vendor | Add, edit and delete products, and update the status of orders |
+| Admin | See sales and user reports, export them as PDF and change user roles |
 
-```
-ecommerce/
-├── src/main/java/com/ecommerce/
-│   ├── model/                    ← Domain classes (User, Product, Order, Cart...)
-│   │   ├── User.java             ← Abstract base class (LSP)
-│   │   ├── Customer.java         ← extends User
-│   │   ├── Vendor.java           ← extends User
-│   │   ├── Admin.java            ← extends User
-│   │   ├── Product.java          ← Base product class
-│   │   ├── ElectronicsProduct.java
-│   │   ├── ClothingProduct.java
-│   │   ├── DigitalProduct.java
-│   │   ├── Cart.java / CartItem.java
-│   │   ├── Order.java            ← Subject in Observer Pattern
-│   │   ├── OrderItem.java
-│   │   ├── OrderStatus.java      ← Enum: PENDING→CONFIRMED→SHIPPED→DELIVERED
-│   │   └── Report.java
-│   │
-│   ├── pattern/
-│   │   ├── strategy/             ← Design Pattern 1: Strategy
-│   │   │   ├── PaymentStrategy.java      (interface)
-│   │   │   ├── CreditCardPayment.java    (concrete)
-│   │   │   ├── PayPalPayment.java        (concrete)
-│   │   │   ├── BankTransferPayment.java  (concrete)
-│   │   │   └── PaymentProcessor.java     (context)
-│   │   │
-│   │   ├── observer/             ← Design Pattern 2: Observer
-│   │   │   ├── OrderObserver.java        (interface)
-│   │   │   ├── EmailNotification.java    (concrete observer)
-│   │   │   ├── SMSNotification.java      (concrete observer)
-│   │   │   └── InventoryManager.java     (concrete observer)
-│   │   │
-│   │   └── factory/              ← Design Pattern 3: Factory Method
-│   │       ├── ProductFactory.java       (abstract)
-│   │       ├── ElectronicsFactory.java   (concrete)
-│   │       ├── ClothingFactory.java      (concrete)
-│   │       ├── DigitalFactory.java       (concrete)
-│   │       └── ProductFactoryRegistry.java
-│   │
-│   ├── service/                  ← Business Logic Layer (SRP, DIP)
-│   │   ├── AuthService.java      ← Login/Register only
-│   │   ├── ProductService.java   ← Product catalog operations
-│   │   └── OrderService.java     ← Checkout: wires Strategy + Observer
-│   │
-│   ├── repository/               ← Data access layer (DIP)
-│   │   └── DataStore.java        ← In-memory store + pre-loaded sample data
-│   │
-│   └── controller/               ← HTTP Server (REST API)
-│       └── EcommerceServer.java  ← Built-in com.sun.net.httpserver
-│
-└── web/                          ← Frontend (HTML + CSS + JavaScript)
-    ├── index.html                ← Apple-inspired dark UI, single page app
-    └── js/
-        └── app.js                ← All client logic + AI chatbot
-```
+Payments, emails and text messages are simulated. The chat window gives prepared answers to common questions.
 
----
+## Run
 
-## 🎨 Design Patterns Implemented
+You need JDK 11 or newer. The SQLite driver is included.
 
-### 1. Strategy Pattern — Payment Processing
-**Location:** `pattern/strategy/`
+| System | Command |
+| :--- | :--- |
+| macOS, Linux | `./run.sh` |
+| Windows | `run.bat` |
 
-The `PaymentProcessor` (Context) holds a `PaymentStrategy` (interface).  
-At runtime, the user selects a payment method and the correct strategy is injected.
+Then open <http://localhost:8080>. The database `out/nexusstore.db` is created on the first start. Delete it to start again with the sample data.
+
+[`VSCODE_SETUP.md`](VSCODE_SETUP.md) explains how to run the project in VS Code.
+
+### Demo accounts
+
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| Customer | `john_doe` | `password123` |
+| Vendor | `tech_store` | `vendor123` |
+| Admin | `admin` | `admin123` |
+
+## Design patterns
+
+**Strategy, for payments** (`pattern/strategy/`). `PaymentProcessor` works with any `PaymentStrategy`: credit card, PayPal or bank transfer. A new payment method needs a new class and one line in `OrderService`.
+
+**Observer, for order updates** (`pattern/observer/`). When the status of an `Order` changes, it notifies the email, text message and inventory observers. The inventory observer reduces the stock when an order is confirmed.
+
+**Factory Method, for products** (`pattern/factory/`). `ProductFactoryRegistry` picks the factory that creates an electronics, clothing or digital product.
+
+## Structure
 
 ```
-PaymentProcessor → PaymentStrategy ← CreditCardPayment
-                                   ← PayPalPayment
-                                   ← BankTransferPayment
+src/main/java/com/ecommerce/
+├── controller/   HTTP server and API routes
+├── service/      Login, products and orders
+├── pattern/      Strategy, Observer and Factory
+├── repository/   Interfaces, and their SQLite versions in dao/
+├── database/     Connection, tables and sample data
+└── model/        Users, products, carts and orders
+web/              Frontend
+tests/            API checks
 ```
 
-**OCP + DIP:** Adding Bitcoin payment = create `BitcoinPayment implements PaymentStrategy`. Zero changes to `PaymentProcessor`.
+## API
 
----
+| Method | Path | Who | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/products` | Everyone | List, or filter with `?search=` or `?category=` |
+| `GET` | `/api/products/{id}` | Everyone | One product |
+| `POST` | `/api/auth/register` | Everyone | Create a customer account |
+| `POST` | `/api/auth/login` | Everyone | Log in and get a token |
+| `GET` | `/api/cart` | Customer | Show the cart |
+| `POST` | `/api/cart/add`, `update`, `remove`, `clear` | Customer | Change the cart |
+| `POST` | `/api/checkout` | Customer | Pay and place the order |
+| `GET` | `/api/orders` | Logged in | Own orders, or all orders for vendors and admins |
+| `POST` | `/api/orders/status` | Vendor, admin | Move an order to the next status |
+| `GET` | `/api/vendor/products` | Vendor | Own products |
+| `POST` | `/api/vendor/products/add`, `update`, `stock`, `delete` | Vendor | Change own products |
+| `GET` | `/api/admin/report`, `/api/admin/users` | Admin | Totals and users |
+| `POST` | `/api/admin/users/role` | Admin | Change a user's role |
 
-### 2. Observer Pattern — Order Notifications
-**Location:** `pattern/observer/`, `model/Order.java`
+Send the token as `Authorization: Bearer <token>`.
 
-`Order` (Subject) maintains a list of `OrderObserver`.  
-When `order.updateStatus(CONFIRMED)` is called → `notifyObservers()` fires automatically.
+## Test
 
-```
-Order.updateStatus() → notifyObservers() → EmailNotification.update()
-                                         → SMSNotification.update()
-                                         → InventoryManager.update()
-```
-
-**Low Coupling + Scalability:** Add `PushNotification` observer without touching `Order`.
-
----
-
-### 3. Factory Method Pattern — Product Creation
-**Location:** `pattern/factory/`
-
-The `Vendor` does not call `new ElectronicsProduct()` directly. Instead it uses `ProductFactoryRegistry.createProduct("electronics", name, price, vendorId)` which selects the right factory.
-
-```
-ProductFactoryRegistry → ElectronicsFactory → ElectronicsProduct (with warranty)
-                       → ClothingFactory    → ClothingProduct (with size)
-                       → DigitalFactory     → DigitalProduct (with downloadUrl)
-```
-
-**OCP + SRP:** Adding `FurnitureProduct` = create `FurnitureFactory` + `FurnitureProduct`. Zero changes elsewhere.
-
----
-
-## 🔐 SOLID Principles Applied
-
-| Principle | Where Applied |
-|-----------|--------------|
-| **SRP** — Single Responsibility | `Order` only manages data; `EmailNotification` only sends email; `AuthService` only handles login |
-| **OCP** — Open/Closed | `PaymentStrategy` & `ProductFactory` — extend via new classes, never modify existing |
-| **LSP** — Liskov Substitution | `Customer`, `Vendor`, `Admin` all substitute `User`; all `PaymentStrategy` impls are interchangeable |
-| **ISP** — Interface Segregation | `OrderObserver` has one method only; role interfaces (`ICustomerActions`, `IVendorActions`) are separate |
-| **DIP** — Dependency Inversion | `PaymentProcessor` depends on `PaymentStrategy` interface; `OrderService` wires impls at runtime |
-
----
-
-## 🚀 How to Run
-
-### Requirements
-- **Java JDK 11+** (JDK 21 recommended)
-- A modern web browser
-
-### Steps
-
-**macOS / Linux:**
 ```bash
-cd ecommerce
-chmod +x run.sh
-./run.sh
+./test.sh
 ```
 
-**Windows:**
-```
-cd ecommerce
-run.bat
-```
+This starts the server with a temporary database and checks the API for each role. It needs Python 3, and port 8080 must be free.
 
-**Manual (any OS):**
-```bash
-# 1. Compile
-mkdir -p out
-find src -name "*.java" > sources.txt
-javac -d out -sourcepath src/main/java @sources.txt
+## Known limits
 
-# 2. Copy web files
-cp -r web out/
-
-# 3. Run
-cd out
-java -cp . com.ecommerce.controller.EcommerceServer
-```
-
-Then open: **http://localhost:8080**
-
----
-
-## 🔑 Demo Accounts
-
-| Role | Username | Password | Capabilities |
-|------|----------|----------|-------------|
-| Customer | `john_doe` | `password123` | Browse, cart, checkout, order history |
-| Vendor | `tech_store` | `vendor123` | Manage products, view listings |
-| Admin | `admin` | `admin123` | View all users, system reports |
-
----
-
-## 🛒 System Features
-
-### Customer Flow (follows Use Case Diagram)
-1. Register / Login
-2. Browse & Search Products (search bar + category filter)
-3. View Product Details (quick view modal)
-4. Manage Shopping Cart (add, remove, update quantity)
-5. View Order Summary
-6. Place Order & Pay (Strategy Pattern — Credit Card / PayPal / Bank Transfer)
-7. Track Order Status (Observer Pattern — auto notifications)
-
-### Vendor Flow
-1. Login → redirected to Vendor Dashboard
-2. View My Product Listings
-3. Add New Product (Factory Pattern — select category → factory creates correct type)
-4. Delete Products
-5. Fulfill Orders (update order status)
-
-### Admin Flow
-1. Login → redirected to Admin Dashboard
-2. View System Reports (total orders, revenue, users, products)
-3. Manage User Accounts (view all users with roles)
-4. Generate Reports
-
----
-
-## 🤖 AI Chatbot
-The integrated AI assistant uses the **Anthropic Claude API**.  
-It is restricted to store-related questions only:
-- Products & pricing
-- Orders & tracking
-- Cart & checkout
-- Payment methods
-- Delivery & returns
-- Account & roles
-
-Unrelated questions are politely declined.
-
----
-
-## 📊 Database (ERD Implementation)
-
-The system uses an in-memory data store (`DataStore.java` — Singleton pattern) that mirrors the ERD from the documentation:
-
-| Entity | Java Class |
-|--------|-----------|
-| `users` | `User`, `Customer`, `Vendor`, `Admin` |
-| `products` | `Product`, `ElectronicsProduct`, `ClothingProduct`, `DigitalProduct` |
-| `carts` | `Cart` |
-| `cart_items` | `CartItem` |
-| `orders` | `Order` |
-| `order_items` | `OrderItem` |
-| `payments` | `PaymentProcessor` + Strategy classes |
-| `categories` | Product `category` field |
-
----
-
-## 📝 References
-
-1. Gamma, E., Helm, R., Johnson, R., & Vlissides, J. (1994). *Design Patterns: Elements of Reusable Object-Oriented Software.* Addison-Wesley.
-2. Bass, L., Clements, P., & Kazman, R. (2012). *Software Architecture in Practice* (3rd ed.). Addison-Wesley.
-3. Martin, R. C. (2017). *Clean Architecture: A Craftsman's Guide to Software Structure and Design.* Prentice Hall.
+- Passwords are stored as plain text, because this is a demo. Do not use a real password.
+- Logins and carts are kept in memory, so they are lost when the server stops.
+- Product images that a vendor uploads, and the Lock button for users, only change the open page.
+- The pages also open without the server. They then use built-in demo data.

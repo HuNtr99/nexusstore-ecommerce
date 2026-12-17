@@ -3,6 +3,7 @@ package com.ecommerce.service;
 import com.ecommerce.model.User;
 import com.ecommerce.repository.interfaces.UserRepository;
 import com.ecommerce.repository.dao.UserDAO;
+import java.util.List;
 
 /**
  * AuthService - handles login/logout authentication
@@ -12,7 +13,7 @@ import com.ecommerce.repository.dao.UserDAO;
  * Does NOT handle business logic, DB queries, or notifications.
  *
  * Dependency Inversion Principle (DIP):
- * Depends on UserRepository interface, not concrete DataStore.
+ * Depends on UserRepository interface, not a concrete DAO.
  *
  * Returns the authenticated User so the controller can redirect
  * based on user role (customer / vendor / admin).
@@ -48,6 +49,24 @@ public class AuthService {
         }
         System.out.println("[AUTH] Login failed for: " + username);
         return null;
+    }
+
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+
+    /**
+     * Changes a user's role. Returns an error message, or null on success.
+     */
+    public String changeRole(User admin, String username, String newRole) {
+        User user = userRepository.findByUsername(username);
+        if (user == null) {
+            return "User not found";
+        }
+        if (user.getUsername().equals(admin.getUsername())) {
+            return "You cannot change your own role";
+        }
+        return userRepository.updateRole(user.getUserId(), newRole) ? null : "Invalid role";
     }
 
     /**

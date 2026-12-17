@@ -51,8 +51,13 @@ public class ProductService {
     /**
      * Vendor adds product - uses Factory Pattern to create the right type
      */
-    public Product addProduct(String category, String name, double price, String vendorId) {
+    public Product addProduct(String category, String name, double price, int stock,
+                              String description, String vendorId) {
         Product product = ProductFactoryRegistry.createProduct(category, name, price, vendorId);
+        product.setStock(stock);
+        if (!description.isEmpty()) {
+            product.setDescription(description);
+        }
         if (productRepository.save(product)) {
             System.out.println("[PRODUCT] Added: " + product.getName() + " [" + category + "]");
             return product;
@@ -61,11 +66,13 @@ public class ProductService {
         return null;
     }
 
-    public void updateProduct(String productId, String newName, double newPrice, int newStock) {
+    public void updateProduct(String productId, String newName, double newPrice, int newStock,
+                              String newDescription) {
         Product p = productRepository.findById(productId);
         if (p != null) {
             p.setName(newName);
             p.setPrice(newPrice);
+            p.setDescription(newDescription);
             p.updateStock(newStock);
             if (productRepository.update(p)) {
                 System.out.println("[PRODUCT] Updated: " + newName);
@@ -73,10 +80,16 @@ public class ProductService {
         }
     }
 
-    public void deleteProduct(String productId) {
-        if (productRepository.delete(productId)) {
+    public boolean updateStock(String productId, int newStock) {
+        return productRepository.updateStock(productId, newStock);
+    }
+
+    public boolean deleteProduct(String productId) {
+        boolean deleted = productRepository.delete(productId);
+        if (deleted) {
             System.out.println("[PRODUCT] Deleted: " + productId);
         }
+        return deleted;
     }
 
     public List<Product> getProductsByVendor(String vendorId) {

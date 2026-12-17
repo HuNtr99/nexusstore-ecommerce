@@ -233,10 +233,7 @@ public class OrderDAO implements OrderRepository {
         // Create order with empty items (will be populated next)
         List<CartItem> emptyItems = new ArrayList<>();
         Order order = new Order(orderId, customer, emptyItems, totalAmount, shippingAddress);
-        order.updateStatus(OrderStatus.valueOf(status));
-
-        // Load order items
-        loadOrderItems(conn, order);
+        order.restore(OrderStatus.valueOf(status), orderDate, loadOrderItems(conn, orderId));
 
         return order;
     }
@@ -244,33 +241,20 @@ public class OrderDAO implements OrderRepository {
     /**
      * Load order items for an order from the database.
      */
-    private void loadOrderItems(Connection conn, Order order) throws SQLException {
+    private List<OrderItem> loadOrderItems(Connection conn, String orderId) throws SQLException {
+        List<OrderItem> items = new ArrayList<>();
         String sql = "SELECT * FROM order_items WHERE orderId = ?";
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, order.getOrderId());
+            pstmt.setString(1, orderId);
             try (ResultSet rs = pstmt.executeQuery()) {
-                List<OrderItem> items = new ArrayList<>();
                 while (rs.next()) {
-                    String productId = rs.getString("productId");
-                    int quantity = rs.getInt("quantity");
-                    double priceAtPurchase = rs.getDouble("priceAtPurchase");
-
-                    // Fetch product from database
-                    Product product = productDAO.findById(productId);
+                    Product product = productDAO.findById(rs.getString("productId"));
                     if (product != null) {
-                        OrderItem item = new OrderItem(product, quantity, priceAtPurchase);
-                        items.add(item);
+                        items.add(new OrderItem(product, rs.getInt("quantity"), rs.getDouble("priceAtPurchase")));
                     }
-                }
-                // Set items on order (via reflection since Order doesn't have setter)
-                try {
-                    java.lang.reflect.Field field = Order.class.getDeclaredField("items");
-                    field.setAccessible(true);
-                    field.set(order, items);
-                } catch (Exception e) {
-                    System.err.println("[DAO] Warning: Could not set order items: " + e.getMessage());
                 }
             }
         }
+        return items;
     }
 }

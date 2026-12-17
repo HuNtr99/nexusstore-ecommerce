@@ -306,6 +306,7 @@ async function quickAddToCart(productId, name) {
   try {
     const res = await apiPost('/cart/add', { productId, quantity:'1' }, true);
     if (res.success) { await refreshCart(); showToast(`${name} added to cart ✓`,'success'); return; }
+    if (res.error) { showToast(res.error,'error'); return; }
   } catch(e) { /* fall through to demo */ }
 
   // Demo mode
@@ -676,7 +677,8 @@ async function updateOrderStatus(orderId, newStatus) {
   if (!confirm(confirmMsg)) return;
 
   try {
-    await apiPost('/orders/status', { orderId, status: newStatus }, true);
+    const res = await apiPost('/orders/status', { orderId, status: newStatus }, true);
+    if (res.error) { showToast(res.error, 'error'); return; }
   } catch(e) { /* demo mode — update locally */ }
 
   // Update demo orders in memory
@@ -715,6 +717,8 @@ async function updateOrderStatus(orderId, newStatus) {
 async function loadDashboard() {
   if (!state.user) return;
   const container = document.getElementById('dashboard-content');
+  // Use the real orders in reports. The demo orders stay when there is no server.
+  try { demoOrders = await apiGet('/orders', true); } catch(e) {}
   if (state.user.role === 'admin')  { loadAdminDashboard(container); return; }
   if (state.user.role === 'vendor') { loadVendorDashboard(container); return; }
   loadCustomerDashboard(container);
@@ -921,6 +925,7 @@ async function doAddProduct() {
     const res = await apiPost('/vendor/products/add', {
       name, category, price: String(price), stock: String(stock), description: desc
     }, true);
+    if (res.error) { showAlert('add-product-alert', res.error, 'error'); return; }
     if (res.success) newProduct.productId = res.productId;
   } catch(e) { /* demo mode */ }
 
@@ -942,8 +947,11 @@ async function doAddProduct() {
 
 async function deleteProduct(productId) {
   if (!confirm('Delete this product? This cannot be undone.')) return;
+  try {
+    const res = await apiPost('/vendor/products/delete', { productId }, true);
+    if (res.error) { showToast(res.error, 'error'); return; }
+  } catch(e) { /* demo mode */ }
   state.products = state.products.filter(p => p.productId !== productId);
-  try { await apiPost('/vendor/products/delete', { productId }, true); } catch(e) {}
   showToast('Product deleted','info');
   loadDashboard();
 }
@@ -1072,12 +1080,16 @@ async function changeUserRole(username) {
     showToast('You cannot change your own role.','error'); return;
   }
 
+  try {
+    const res = await apiPost('/admin/users/role', { username, role: newRole }, true);
+    if (res.error) { showToast(res.error, 'error'); return; }
+  } catch(e) { /* demo mode */ }
+
   user.role = newRole;
   // Update badge
   const badge = document.getElementById('role-badge-' + username);
   if (badge) { badge.className = `badge badge-${newRole}`; badge.textContent = newRole; }
 
-  try { await apiPost('/admin/users/role', { username, role: newRole }, true); } catch(e) {}
   showToast(`✓ ${username} role changed to ${newRole}`,'success');
 }
 
@@ -1351,7 +1363,7 @@ function loadCustomerDashboard(container) {
 }
 
 // ============================================================
-// AI CHATBOT
+// CHATBOT
 // ============================================================
 let chatOpen = false;
 function toggleChatbot() {
@@ -1366,43 +1378,11 @@ async function sendChat() {
   if (!message) return;
   input.value = ''; input.style.height = 'auto';
   appendChatMsg(message, 'user');
-  const typingId = showTyping();
-  try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({
-        model:'claude-sonnet-4-20250514',
-        max_tokens:800,
-        system:`You are the Nexus Store AI assistant. ONLY answer questions about this e-commerce store.
-Topics you can help with:
-- Products: MacBook Pro $1999.99, iPhone 15 Pro $1099.99, AirPods Pro $249.99, Apple Watch Series 9 $399.99, iPad Pro $1099.99, Classic Oxford Shirt $89.99, Tech Jacket $199.99, Java Design Patterns Course $49.99
-- Orders: status flow PENDING→CONFIRMED→SHIPPED→DELIVERED, cancellation
-- Cart: add/remove/update items, checkout process
-- Payment methods: Credit Card, PayPal, Bank Transfer (Strategy Pattern)
-- Delivery: Free standard shipping 3-5 days, express 1-2 days for $9.99
-- Returns: 30-day return policy
-- Accounts: Customer/Vendor/Admin roles, registration, login
-- Design patterns: Strategy (payment), Observer (notifications), Factory (products)
-For anything unrelated to this store, say: "I can only help with Nexus Store questions. Please ask about products, orders, payment, or delivery! 😊"
-Be friendly and concise.`,
-        messages:[{role:'user', content:message}]
-      })
-    });
-    removeTyping(typingId);
-    if (response.ok) {
-      const data = await response.json();
-      appendChatMsg(data.content[0].text, 'bot');
-    } else {
-      appendChatMsg(getFallbackResponse(message), 'bot');
-    }
-  } catch(e) {
-    removeTyping(typingId);
-    appendChatMsg(getFallbackResponse(message), 'bot');
-  }
+  appendChatMsg(getChatResponse(message), 'bot');
 }
 
-function getFallbackResponse(msg) {
+// Simple keyword-based replies
+function getChatResponse(msg) {
   const m = msg.toLowerCase();
   if (m.includes('hello')||m.includes('hi')||m.includes('hey'))
     return "Hello! 👋 I'm your Nexus Store assistant. Ask me about products, orders, cart, payment, or delivery!";
@@ -1436,16 +1416,6 @@ function appendChatMsg(text, sender) {
   container.appendChild(div);
   container.scrollTop = container.scrollHeight;
 }
-function showTyping() {
-  const id = 'typing-'+Date.now();
-  const div = document.createElement('div');
-  div.id = id; div.className = 'typing-indicator';
-  div.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
-  document.getElementById('chat-messages').appendChild(div);
-  document.getElementById('chat-messages').scrollTop = 9999;
-  return id;
-}
-function removeTyping(id) { const el=document.getElementById(id); if(el) el.remove(); }
 
 // ============================================================
 // MODAL HELPERS

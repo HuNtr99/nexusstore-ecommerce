@@ -1,6 +1,7 @@
 package com.ecommerce.repository.interfaces;
 
 import com.ecommerce.model.User;
+import java.util.List;
 
 /**
  * UserRepository - Data access abstraction for User entities
@@ -24,6 +25,17 @@ public interface UserRepository {
      * @return User object if found, null otherwise
      */
     User findById(String userId);
+
+    /**
+     * Find all users, ordered by username.
+     */
+    List<User> findAll();
+
+    /**
+     * Change a user's role (customer, vendor or admin).
+     * @return true if successful, false otherwise
+     */
+    boolean updateRole(String userId, String newRole);
 
     /**
      * Save or update a user.

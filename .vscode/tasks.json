@@ -6,40 +6,12 @@
       "type": "shell",
       "command": "javac",
       "args": [
-        "-d", "out",
-        "-sourcepath", "src/main/java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/OrderStatus.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/Report.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/Product.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/ElectronicsProduct.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/ClothingProduct.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/DigitalProduct.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/CartItem.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/Cart.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/User.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/observer/OrderObserver.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/observer/EmailNotification.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/observer/SMSNotification.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/observer/InventoryManager.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/Order.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/OrderItem.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/Customer.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/Vendor.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/model/Admin.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/strategy/PaymentStrategy.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/strategy/CreditCardPayment.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/strategy/PayPalPayment.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/strategy/BankTransferPayment.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/strategy/PaymentProcessor.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/factory/ProductFactory.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/factory/ElectronicsFactory.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/factory/ClothingFactory.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/factory/DigitalFactory.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/pattern/factory/ProductFactoryRegistry.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/repository/DataStore.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/service/AuthService.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/service/ProductService.java",
-        "${workspaceFolder}/src/main/java/com/ecommerce/service/OrderService.java",
+        "-encoding",
+        "UTF-8",
+        "-d",
+        "out",
+        "-sourcepath",
+        "src/main/java",
         "${workspaceFolder}/src/main/java/com/ecommerce/controller/EcommerceServer.java"
       ],
       "options": {
@@ -76,9 +48,13 @@
       "label": "3. Run Server",
       "type": "shell",
       "command": "java",
-      "args": ["-cp", "out", "com.ecommerce.controller.EcommerceServer"],
+      "args": [
+        "-cp",
+        ".:../lib/*",
+        "com.ecommerce.controller.EcommerceServer"
+      ],
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "${workspaceFolder}/out"
       },
       "group": {
         "kind": "build",
@@ -90,6 +66,13 @@
         "reveal": "always",
         "focus": true,
         "panel": "shared"
+      },
+      "windows": {
+        "args": [
+          "-cp",
+          ".;..\\lib\\*",
+          "com.ecommerce.controller.EcommerceServer"
+        ]
       }
     }
   ]

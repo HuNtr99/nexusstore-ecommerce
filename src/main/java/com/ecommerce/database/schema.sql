@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS order_items (
     priceAtPurchase REAL NOT NULL CHECK(priceAtPurchase >= 0),
     PRIMARY KEY (orderId, productId),
     FOREIGN KEY (orderId) REFERENCES orders(orderId) ON DELETE CASCADE,
-    FOREIGN KEY (productId) REFERENCES products(productId) ON DELETE SET NULL
+    FOREIGN KEY (productId) REFERENCES products(productId)
 );
 
 -- ============================================

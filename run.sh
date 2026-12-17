@@ -1,22 +1,16 @@
 #!/bin/bash
 # ================================================================
 #  Nexus Store — One-Click Run Script (macOS / Linux)
-#  CSE 6234 Software Design | Group_4_TT3L | MMU
+#  CSE 6234 Software Design, Multimedia University
 # ================================================================
 set -e
 
-# Ensure all source files are readable (some environments sometimes end up with weird file perms)
-chmod -R a+r src/main/java || true
-chmod -R a+r src || true
-
-
-
-
+cd "$(dirname "$0")"
 
 echo ""
 echo "  ╔══════════════════════════════════════╗"
 echo "  ║       NEXUS STORE — E-COMMERCE       ║"
-echo "  ║  CSE 6234 | Group_4_TT3L | MMU       ║"
+echo "  ║  CSE 6234 Software Design            ║"
 echo "  ╚══════════════════════════════════════╝"
 echo ""
 
@@ -44,7 +38,7 @@ if [ -d lib ]; then
 fi
 
 
-javac -cp "$CP" -d out $(find src/main/java -name "*.java")
+javac -encoding UTF-8 -cp "$CP" -d out $(find src/main/java -name "*.java")
 
 
 echo "  [OK] Compilation successful!"

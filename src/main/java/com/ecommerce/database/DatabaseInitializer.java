@@ -2,6 +2,7 @@ package com.ecommerce.database;
 
 import java.io.*;
 import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
 import java.sql.*;
 
 /**
@@ -40,9 +41,10 @@ public class DatabaseInitializer {
              Statement stmt = conn.createStatement()) {
 
             // Execute schema creation
-            String[] statements = schema.split(";");
+            // (comments are removed first, then each statement runs on its own)
+            String[] statements = schema.replaceAll("(?m)--.*$", "").split(";");
             for (String sql : statements) {
-                if (sql.trim().isEmpty() || sql.trim().startsWith("--")) {
+                if (sql.trim().isEmpty()) {
                     continue;
                 }
                 try {
@@ -294,130 +296,24 @@ public class DatabaseInitializer {
     }
 
     /**
-     * Read the schema.sql file from classpath.
+     * Read schema.sql from the classpath, or from the source folder
+     * (the server is started from out/ or from the project folder).
      */
     private static String readSchemaFile() {
-        try {
-            String classPath = DatabaseInitializer.class.getClassLoader().getResource("").getPath();
-            Path schemaPath = Paths.get(classPath, "..", "..", "..", "main", "java", "com", "ecommerce", "database", "schema.sql");
-
-            if (Files.exists(schemaPath)) {
-                return new String(Files.readAllBytes(schemaPath));
-            }
-
-            // Fallback: try to read from Java resources
-            InputStream is = DatabaseInitializer.class.getResourceAsStream("/com/ecommerce/database/schema.sql");
+        String file = "com/ecommerce/database/schema.sql";
+        try (InputStream is = DatabaseInitializer.class.getResourceAsStream("/" + file)) {
             if (is != null) {
-                return new String(is.readAllBytes());
+                return new String(is.readAllBytes(), StandardCharsets.UTF_8);
             }
-
-            // Last resort: embedded minimal schema
-            return getEmbeddedSchema();
-        } catch (Exception e) {
-            System.err.println("[DATABASE] Warning: Could not read schema.sql, using embedded schema");
-            return getEmbeddedSchema();
+            for (String folder : new String[] {"../src/main/java/", "src/main/java/"}) {
+                Path path = Paths.get(folder + file);
+                if (Files.exists(path)) {
+                    return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read schema.sql", e);
         }
-    }
-
-    /**
-     * Fallback embedded schema (minimal, but functional).
-     */
-    private static String getEmbeddedSchema() {
-        return """
-                CREATE TABLE IF NOT EXISTS users (
-                    userId TEXT PRIMARY KEY,
-                    username TEXT NOT NULL UNIQUE,
-                    email TEXT NOT NULL,
-                    password TEXT NOT NULL,
-                    address TEXT,
-                    userType TEXT NOT NULL
-                );
-                
-                CREATE TABLE IF NOT EXISTS customers (
-                    customerId TEXT PRIMARY KEY,
-                    userId TEXT NOT NULL UNIQUE,
-                    FOREIGN KEY (userId) REFERENCES users(userId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS vendors (
-                    vendorId TEXT PRIMARY KEY,
-                    userId TEXT NOT NULL UNIQUE,
-                    storeName TEXT NOT NULL,
-                    FOREIGN KEY (userId) REFERENCES users(userId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS admins (
-                    adminId TEXT PRIMARY KEY,
-                    userId TEXT NOT NULL UNIQUE,
-                    role TEXT NOT NULL,
-                    FOREIGN KEY (userId) REFERENCES users(userId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS products (
-                    productId TEXT PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    description TEXT,
-                    price REAL NOT NULL,
-                    stock INTEGER NOT NULL,
-                    category TEXT NOT NULL,
-                    vendorId TEXT NOT NULL,
-                    imageUrl TEXT,
-                    FOREIGN KEY (vendorId) REFERENCES vendors(vendorId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS electronics_products (
-                    productId TEXT PRIMARY KEY,
-                    warrantyYears INTEGER,
-                    FOREIGN KEY (productId) REFERENCES products(productId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS clothing_products (
-                    productId TEXT PRIMARY KEY,
-                    size TEXT,
-                    FOREIGN KEY (productId) REFERENCES products(productId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS digital_products (
-                    productId TEXT PRIMARY KEY,
-                    downloadUrl TEXT,
-                    FOREIGN KEY (productId) REFERENCES products(productId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS carts (
-                    cartId TEXT PRIMARY KEY,
-                    userId TEXT NOT NULL,
-                    totalAmount REAL NOT NULL,
-                    FOREIGN KEY (userId) REFERENCES users(userId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS cart_items (
-                    cartId TEXT NOT NULL,
-                    productId TEXT NOT NULL,
-                    quantity INTEGER NOT NULL,
-                    PRIMARY KEY (cartId, productId),
-                    FOREIGN KEY (cartId) REFERENCES carts(cartId),
-                    FOREIGN KEY (productId) REFERENCES products(productId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS orders (
-                    orderId TEXT PRIMARY KEY,
-                    customerId TEXT NOT NULL,
-                    totalAmount REAL NOT NULL,
-                    status TEXT NOT NULL,
-                    orderDate TIMESTAMP NOT NULL,
-                    shippingAddress TEXT NOT NULL,
-                    FOREIGN KEY (customerId) REFERENCES customers(customerId)
-                );
-                
-                CREATE TABLE IF NOT EXISTS order_items (
-                    orderId TEXT NOT NULL,
-                    productId TEXT NOT NULL,
-                    quantity INTEGER NOT NULL,
-                    priceAtPurchase REAL NOT NULL,
-                    PRIMARY KEY (orderId, productId),
-                    FOREIGN KEY (orderId) REFERENCES orders(orderId),
-                    FOREIGN KEY (productId) REFERENCES products(productId)
-                );
-                """;
+        throw new IllegalStateException("schema.sql not found. Start the server with run.sh or run.bat.");
     }
 }

@@ -20,22 +20,27 @@ public class Cart {
         this.totalAmount = 0.0;
     }
 
-    public void addItem(Product product, int quantity) {
+    /** Returns false if there is not enough stock. */
+    public boolean addItem(Product product, int quantity) {
         // Check if item already in cart
         for (CartItem item : items) {
             if (item.getProduct().getProductId().equals(product.getProductId())) {
+                if (product.getStock() < item.getQuantity() + quantity) {
+                    return false;
+                }
                 item.setQuantity(item.getQuantity() + quantity);
                 calculateTotal();
-                return;
+                return true;
             }
         }
         // Check stock availability
         if (product.getStock() < quantity) {
             System.out.println("Limited Stock: Only " + product.getStock() + " available.");
-            return;
+            return false;
         }
         items.add(new CartItem(product, quantity));
         calculateTotal();
+        return true;
     }
 
     public void removeItem(String productId) {

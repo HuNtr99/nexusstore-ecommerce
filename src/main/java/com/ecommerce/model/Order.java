@@ -66,6 +66,13 @@ public class Order {
         notifyObservers();
     }
 
+    // Rebuild a saved order. Does not notify observers, since nothing changed.
+    public void restore(OrderStatus status, Date orderDate, List<OrderItem> items) {
+        this.status = status;
+        this.orderDate = orderDate;
+        this.items = items;
+    }
+
     public double calculateTotal() {
         this.totalAmount = items.stream()
                 .mapToDouble(OrderItem::calculateSubtotal)
